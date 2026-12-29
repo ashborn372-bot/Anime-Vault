@@ -1,0 +1,353 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      crossorigin
+      href="https://fonts.googleapis.com/css2?family=Bangers&family=Nunito:wght@400;600;700;800&display=swap"
+    />
+    <link rel="stylesheet" href="style.css" />
+    <title>Anime Vault</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="icone-apple.png" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <meta name="theme-color" content="#100e1c" />
+  </head>
+  <body>
+    <header class="entete">
+      <div>
+        <h1 class="logo" aria-label="Anime Vault">
+          <!-- 愛 (ai, « amour ») dessiné en SVG : net à toutes les tailles -->
+          <span class="logo-sceau" aria-hidden="true">
+            <svg viewBox="0 0 100 100" focusable="false">
+              <path d="M70 6Q52 12 30 13M29 20L33 28M49 18L52 26M73 17L66 27M12 45V34H88V45M27 45L19 58M40 42V54Q40 58 45 58H61Q65 58 65 52M50 40L55 48M72 43L82 55M42 59Q34 70 20 77M37 68H68Q52 89 15 95M39 73Q58 90 87 94" />
+            </svg>
+          </span>
+          <span class="logo-texte" aria-hidden="true">
+            <span class="logo-anime">ANIME</span>
+            <span class="logo-vault">VAULT</span>
+          </span>
+        </h1>
+        <p id="compteur" class="compteur"></p>
+      </div>
+
+      <div class="entete-actions">
+      <button type="button" id="btn-partager" aria-label="Partager ou sauvegarder">
+        <span aria-hidden="true">⇪</span>
+        <span class="btn-texte" aria-hidden="true">Partager / Sauvegarder</span>
+      </button>
+      <button type="button" id="btn-ajouter" aria-label="Ajouter un titre">
+        <span class="plus" aria-hidden="true">+</span>
+        <span class="btn-texte" aria-hidden="true">Ajouter</span>
+      </button>
+      </div>
+    </header>
+
+    <main>
+      <p id="alerte-stockage" class="alerte-doublon" role="alert" hidden>
+        ⚠ Ce navigateur bloque le stockage : tes changements seront perdus en fermant la page.
+      </p>
+      <!-- Statistiques -->
+      <section id="stats" class="stats" aria-label="Statistiques"></section>
+
+      <div class="barre-outils">
+        <div class="recherche">
+          <input
+            type="search"
+            id="recherche"
+            aria-label="Rechercher dans la liste"
+            placeholder="Rechercher un titre, un genre, un statut…"
+            autocomplete="off"
+          />
+        </div>
+
+        <div class="filtre" id="filtre-statut">
+          <button
+            type="button"
+            id="filtre-bouton"
+            class="filtre-bouton"
+            aria-haspopup="true"
+            aria-expanded="false"
+            aria-controls="filtre-menu"
+          >
+            <span id="filtre-point" class="point tous"></span>
+            <span id="filtre-libelle">Tous</span>
+            <span id="filtre-compte" class="compte">0</span>
+            <span class="chevron" aria-hidden="true"></span>
+          </button>
+          <ul id="filtre-menu" class="filtre-menu" hidden></ul>
+        </div>
+
+        <div class="filtre" id="filtre-genres">
+          <button
+            type="button"
+            id="genres-bouton"
+            class="filtre-bouton"
+            aria-haspopup="true"
+            aria-expanded="false"
+            aria-controls="genres-menu"
+          >
+            <span>Genres</span>
+            <span id="genres-compte" class="compte" hidden>0</span>
+            <span class="chevron" aria-hidden="true"></span>
+          </button>
+          <div id="genres-menu" class="filtre-menu menu-genres" hidden>
+            <div id="genres-liste" class="genres-liste"></div>
+            <div class="genres-pied">
+              <label><input type="checkbox" id="genres-tous" /> Tous les genres cochés</label>
+              <button type="button" id="genres-effacer" class="lien-simple">Effacer</button>
+            </div>
+          </div>
+        </div>
+
+        <select id="tri" class="tri" aria-label="Trier la liste">
+          <option value="recent">Récents</option>
+          <option value="titreAZ">Titre A → Z</option>
+          <option value="titreZA">Titre Z → A</option>
+          <option value="note">Meilleure note</option>
+          <option value="favoris">Favoris d'abord</option>
+        </select>
+      </div>
+
+      <div class="barre-vue">
+        <button type="button" id="btn-hasard" class="btn-hasard">🎲 Que regarder ?</button>
+        <div class="choix-vue" role="group" aria-label="Affichage">
+          <button type="button" data-vue="galerie" aria-pressed="true">▦ Galerie</button>
+          <button type="button" data-vue="tableau" aria-pressed="false">☰ Liste</button>
+        </div>
+      </div>
+
+      <ul id="galerie" class="galerie"></ul>
+
+    </main>
+
+    <dialog id="popup-ajout" aria-labelledby="titre-popup">
+      <form id="form-ajout">
+        <header class="form-entete">
+          <h2 id="titre-popup">Nouveau titre</h2>
+          <button type="button" id="btn-fermer" class="btn-fermer" aria-label="Fermer">✕</button>
+        </header>
+
+        <div class="form-corps">
+          <aside class="form-jaquette">
+            <div id="apercu" class="jaquette"></div>
+            <label class="btn-fichier">
+              Choisir une jaquette
+              <input type="file" id="jaquette" accept="image/*" />
+            </label>
+            <button type="button" id="btn-retirer-jaquette" class="lien-simple" hidden>Retirer l'image</button>
+            <label class="coeur-case"><input type="checkbox" id="favori" name="favori" /> ♥ Coup de cœur</label>
+          </aside>
+
+          <div class="form-champs">
+            <div class="champ">
+              <label for="titre">Titre</label>
+              <input type="text" id="titre" name="titre" placeholder="Nom de l'anime, du scan…" required />
+              <p id="alerte-doublon" class="alerte-doublon" role="status" hidden></p>
+              <div id="propositions" class="propositions" hidden>
+                <p id="propositions-etat" role="status"></p>
+                <div id="propositions-liste" class="propositions-liste"></div>
+              </div>
+            </div>
+
+            <div class="champ">
+              <span class="etiquette" id="etiquette-statut">Statut</span>
+              <select id="statut" name="statut" hidden>
+          <option value="nonTrie">Non trié</option>
+          <option value="enCours">En cours</option>
+          <option value="termine">Terminé</option>
+          <option value="enPause">En pause</option>
+          <option value="abandonne">Abandonné</option>
+          <option value="aVoir" selected>À voir</option>
+        </select>
+              <div id="choix-statut" class="choix-statut" role="group" aria-labelledby="etiquette-statut"></div>
+            </div>
+
+            <div class="champ">
+              <span class="etiquette" id="etiquette-note">Note</span>
+              <input type="hidden" id="note" name="note" />
+              <div class="etoiles-ligne">
+                <div id="etoiles" class="etoiles" role="group" aria-labelledby="etiquette-note"></div>
+                <output id="note-texte">Pas de note</output>
+              </div>
+            </div>
+
+            <div class="rangee">
+              <div class="champ">
+              <label for="saisons">Saisons</label>
+              <div class="pas">
+                <button type="button" data-pas="-1" data-cible="saisons" aria-label="Retirer 1 : Saisons">−</button>
+                <input type="number" id="saisons" name="saisons" min="1" placeholder="—" />
+                <button type="button" data-pas="1" data-cible="saisons" aria-label="Ajouter 1 : Saisons">+</button>
+              </div>
+            </div>
+              <div class="champ">
+              <label for="episodes">Épisodes / chapitres</label>
+              <div class="pas">
+                <button type="button" data-pas="-1" data-cible="episodes" aria-label="Retirer 1 : Épisodes / chapitres">−</button>
+                <input type="number" id="episodes" name="episodes" min="1" placeholder="—" />
+                <button type="button" data-pas="1" data-cible="episodes" aria-label="Ajouter 1 : Épisodes / chapitres">+</button>
+              </div>
+            </div>
+              <div class="champ">
+              <label for="chapitre_actuel">Où j'en suis</label>
+              <div class="pas">
+                <button type="button" data-pas="-1" data-cible="chapitre_actuel" aria-label="Retirer 1 : Où j'en suis">−</button>
+                <input type="number" id="chapitre_actuel" name="chapitre_actuel" min="0" placeholder="—" />
+                <button type="button" data-pas="1" data-cible="chapitre_actuel" aria-label="Ajouter 1 : Où j'en suis">+</button>
+              </div>
+            </div>
+            </div>
+            <div class="barre" aria-hidden="true"><span id="apercu-barre"></span></div>
+            <p id="info-statut" class="info-form" role="status" hidden></p>
+
+            <fieldset class="categories">
+              <legend>Catégorie</legend>
+
+              <div class="rangee">
+                <div class="champ">
+                  <label for="type">Type</label>
+                  <select id="type" name="type">
+                    <option value="">—</option>
+                    <option value="anime" selected>Anime</option>
+                    <option value="scan">Scan</option>
+                    <option value="webtoon">Webtoon</option>
+                  </select>
+                </div>
+                <div class="champ">
+                  <label for="public">Public cible</label>
+                  <select id="public" name="public_cible">
+                    <option value="">—</option>
+                    <option value="shonen">Shōnen</option>
+                    <option value="seinen">Seinen</option>
+                    <option value="shojo">Shōjo</option>
+                    <option value="josei">Josei</option>
+                    <option value="kodomo">Kodomo</option>
+                  </select>
+                </div>
+              </div>
+
+              <fieldset class="genres" id="bloc-genres">
+            <legend>Genres</legend>
+            <label><input type="checkbox" name="genres" value="action" /> Action</label>
+            <label><input type="checkbox" name="genres" value="aventure" /> Aventure</label>
+            <label><input type="checkbox" name="genres" value="comedie" /> Comédie</label>
+            <label><input type="checkbox" name="genres" value="drame" /> Drame</label>
+            <label><input type="checkbox" name="genres" value="fantasy" /> Fantasy</label>
+            <label><input type="checkbox" name="genres" value="isekai" /> Isekai</label>
+            <label><input type="checkbox" name="genres" value="romance" /> Romance</label>
+            <label><input type="checkbox" name="genres" value="slice_of_life" /> Slice of Life</label>
+            <label><input type="checkbox" name="genres" value="sci_fi" /> Science-fiction</label>
+            <label><input type="checkbox" name="genres" value="horreur" /> Horreur</label>
+            <label><input type="checkbox" name="genres" value="mystere" /> Mystère / Thriller</label>
+            <label><input type="checkbox" name="genres" value="surnaturel" /> Surnaturel</label>
+            <label><input type="checkbox" name="genres" value="psychologique" /> Psychologique</label>
+            <label><input type="checkbox" name="genres" value="sport" /> Sport</label>
+            <label><input type="checkbox" name="genres" value="mecha" /> Mecha</label>
+            <label><input type="checkbox" name="genres" value="ecole" /> École</label>
+            <label><input type="checkbox" name="genres" value="historique" /> Historique</label>
+            <label><input type="checkbox" name="genres" value="musique" /> Musique</label>
+          </fieldset>
+            </fieldset>
+
+            <div class="champ">
+              <label for="commentaires">Commentaires</label>
+              <textarea id="commentaires" name="commentaires" rows="3" placeholder="Ton avis, un arc marquant…"></textarea>
+            </div>
+          </div>
+        </div>
+
+        <div class="actions">
+          <button type="button" id="btn-supprimer" class="btn-danger" hidden>Supprimer</button>
+          <button type="button" id="btn-annuler" class="btn-secondaire">Annuler</button>
+          <button type="submit" class="btn-principal">Enregistrer</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="popup-partage" class="partage" aria-labelledby="titre-partage">
+      <header class="form-entete">
+        <h2 id="titre-partage">Partager / Sauvegarder</h2>
+        <button type="button" id="partage-fermer" class="btn-fermer" aria-label="Fermer">✕</button>
+      </header>
+
+      <section>
+        <h3>Mon compte</h3>
+        <p id="compte-absent" class="aide" hidden>La synchronisation n'est pas encore configurée (fichier config.js).</p>
+        <form id="compte-connexion" hidden>
+          <p class="aide">Pour retrouver ton coffre sur ton téléphone et sur le web.</p>
+          <input type="email" id="compte-champ-email" placeholder="E-mail" aria-label="E-mail" autocomplete="email" />
+          <input type="password" id="compte-champ-mdp" placeholder="Mot de passe" aria-label="Mot de passe" autocomplete="current-password" />
+          <div class="deux">
+            <button type="submit" class="btn-principal">Se connecter</button>
+            <button type="button" id="compte-creer" class="btn-hasard">Créer un compte</button>
+          </div>
+        </form>
+        <div id="compte-connecte" hidden>
+          <p class="aide">Connecté : <strong id="compte-email"></strong></p>
+          <div class="deux">
+            <button type="button" id="compte-sync" class="btn-hasard">⟳ Synchroniser</button>
+            <button type="button" id="compte-sortir" class="btn-hasard">Se déconnecter</button>
+          </div>
+        </div>
+        <p id="compte-etat" role="status"></p>
+      </section>
+
+      <section>
+        <h3>Partager ma liste (PDF)</h3>
+        <label for="partage-choix">Titres à mettre dans le PDF</label>
+        <select id="partage-choix">
+          <option value="tous">Tous les titres</option>
+          <option value="favoris">Coups de cœur</option>
+          <option value="termine">Terminés</option>
+          <option value="aVoir">À voir</option>
+        </select>
+        <label class="option"><input type="checkbox" id="partage-commentaires" /> Inclure mes commentaires</label>
+        <button type="button" id="btn-pdf" class="btn-principal">Créer le PDF</button>
+        <p class="aide">Dans la fenêtre d'impression, choisis « Enregistrer au format PDF ».</p>
+      </section>
+
+      <section>
+        <h3>Ma sauvegarde</h3>
+        <p class="aide">Un fichier pour toi, qui permet de restaurer ton coffre.</p>
+        <div class="deux">
+          <button type="button" id="btn-exporter" class="btn-hasard">⬇ Sauvegarder</button>
+          <label class="btn-hasard">⬆ Restaurer<input type="file" id="champ-import" accept=".json,application/json" /></label>
+        </div>
+      </section>
+    </dialog>
+
+    <dialog id="popup-confirmation" class="confirmation">
+      <form method="dialog">
+        <p id="texte-confirmation"></p>
+        <div class="actions">
+          <button id="confirmation-non" value="non" class="btn-secondaire">Garder</button>
+          <button id="confirmation-oui" value="oui" class="btn-principal">Supprimer</button>
+        </div>
+      </form>
+    </dialog>
+
+    <div id="toast" class="toast">
+      <span id="toast-texte" role="status" aria-live="polite"></span>
+      <button type="button" id="toast-annuler" hidden>Annuler</button>
+    </div>
+
+    <div id="impression"></div>
+
+    <script src="config.js"></script>
+    <script src="donnees.js"></script>
+    <script src="affichage.js"></script>
+    <script src="formulaire.js"></script>
+    <script src="jaquettes.js"></script>
+    <script src="app.js"></script>
+    <script src="partage.js"></script>
+    <script src="sync.js"></script>
+    <script src="elastique.js"></script>
+    <script src="animation.js"></script>
+    <script src="hors-ligne.js"></script>
+  </body>
+</html>
