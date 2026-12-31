@@ -1521,7 +1521,8 @@ dialog.depuis-element[open] {
 .btn-haut {
   position: fixed;
   right: max(1rem, env(safe-area-inset-right));
-  bottom: max(1rem, env(safe-area-inset-bottom));
+  /* assez haut pour passer au-dessus du badge « Powered by Netlify » */
+  bottom: calc(5rem + env(safe-area-inset-bottom));
   z-index: 5;
   width: 3rem;
   height: 3rem;
