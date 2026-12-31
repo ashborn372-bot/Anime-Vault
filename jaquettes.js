@@ -25,8 +25,10 @@ async function chercherJaquettes(categorie, titre) {
       if (!reponse.ok) continue;
       const { data } = await reponse.json();
       return data
-        .map(({ attributes: a }) => ({
+        .map(({ id, attributes: a }) => ({
+          id,
           titre: a.canonicalTitle,
+          total: a.episodeCount ?? a.chapterCount,
           vignette: a.posterImage?.small ?? a.posterImage?.tiny,
           image: a.posterImage?.large ?? a.posterImage?.medium ?? a.posterImage?.original,
         }))
@@ -55,8 +57,75 @@ function afficherPropositions(resultats) {
   });
 }
 
+const auto = {}; // dernières valeurs remplies automatiquement
+
+function remplir(nom, valeur) {
+  const champ = champs[nom];
+  // on n'écrase pas un nombre saisi à la main
+  if (champ.value !== "" && champ.value !== auto[nom]) return;
+  auto[nom] = valeur ? String(valeur) : "";
+  champ.value = auto[nom];
+  champ.dispatchEvent(new Event("input", { bubbles: true }));
+  champ.dispatchEvent(new Event("change", { bubbles: true }));
+}
+
+// Suit les liens « suite » et « préquelle » de fiche en fiche
+async function compterSaisons(hote, depart) {
+  const aVoir = [depart];
+  const vus = new Set(aVoir);
+  let saisons = 0;
+  let episodes = 0;
+  let complet = true;
+
+  while (aVoir.length) {
+    if (vus.size > 25) throw new Error("trop de fiches");
+    const reponse = await fetch(
+      `${hote}/anime/${aVoir.shift()}?include=mediaRelationships.destination`,
+      { headers: { Accept: "application/vnd.api+json" }, signal: AbortSignal.timeout(8000) }
+    );
+    if (!reponse.ok) throw new Error("injoignable");
+    const { data, included = [] } = await reponse.json();
+    const a = data.attributes;
+
+    // films, OVA et saisons pas encore sorties ne comptent pas
+    if (["TV", "ONA"].includes(a.subtype) && ["finished", "current"].includes(a.status)) {
+      saisons++;
+      if (a.episodeCount) episodes += a.episodeCount;
+      else complet = false;
+    }
+
+    for (const lien of included) {
+      if (lien.type !== "mediaRelationships") continue;
+      if (!["sequel", "prequel"].includes(lien.attributes.role)) continue;
+      const cible = lien.relationships?.destination?.data;
+      if (cible?.type === "anime" && !vus.has(cible.id)) {
+        vus.add(cible.id);
+        aVoir.push(cible.id);
+      }
+    }
+  }
+  return { saisons, episodes: complet ? episodes : null };
+}
+
+async function completerSaisons(id, numero) {
+  for (const hote of KITSU) {
+    try {
+      const { saisons, episodes } = await compterSaisons(hote, id);
+      if (numero !== choixActuel) return;
+      if (saisons) remplir("saisons", saisons);
+      if (episodes) remplir("episodes", episodes);
+      return;
+    } catch {
+      // en cas d'échec, on essaie l'autre adresse
+    }
+  }
+}
+
 async function choisirProposition(resultat, bouton) {
   const numero = ++choixActuel;
+  remplir("episodes", resultat.total);
+  // les saisons n'existent que pour les animes
+  if (!["scan", "webtoon"].includes(champs["type"].value)) completerSaisons(resultat.id, numero);
   etatPropositions.textContent = "Récupération de l'image…";
   try {
     const image = await recupererImage(resultat);
