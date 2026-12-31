@@ -70,3 +70,4 @@
     page.style.overscrollBehaviorY = enBas() && scrollY > 0 ? "none" : "";
   }, { passive: true });
 })();
+
