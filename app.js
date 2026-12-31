@@ -203,4 +203,14 @@ async function demarrer() {
   }
   afficherAnimes();
 }
+// Flèche « remonter » : visible seulement quand on est descendu
+const btnHaut = $("btn-haut");
+const majBtnHaut = () => (btnHaut.hidden = scrollY < 300);
+addEventListener("scroll", majBtnHaut, { passive: true });
+btnHaut.addEventListener("click", () => {
+  const doux = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+  scrollTo({ top: 0, behavior: doux ? "smooth" : "auto" });
+});
+majBtnHaut();
+
 const donneesPretes = demarrer();
