@@ -27,8 +27,9 @@ async function chercherJaquettes(categorie, titre) {
       return data
         .map(({ id, attributes: a }) => ({
           id,
+          categorie,
+          infos: a, // épisodes, chapitres, format...
           titre: a.canonicalTitle,
-          total: a.episodeCount ?? a.chapterCount,
           vignette: a.posterImage?.small ?? a.posterImage?.tiny,
           image: a.posterImage?.large ?? a.posterImage?.medium ?? a.posterImage?.original,
         }))
@@ -57,89 +58,114 @@ function afficherPropositions(resultats) {
   });
 }
 
-const auto = {}; // dernières valeurs remplies automatiquement
-
-function remplir(nom, valeur) {
-  const champ = champs[nom];
-  // on n'écrase pas un nombre saisi à la main
-  if (champ.value !== "" && champ.value !== auto[nom]) return;
-  auto[nom] = valeur ? String(valeur) : "";
-  champ.value = auto[nom];
-  champ.dispatchEvent(new Event("input", { bubbles: true }));
-  champ.dispatchEvent(new Event("change", { bubbles: true }));
-}
-
-// Suit les liens « suite » et « préquelle » de fiche en fiche
-async function compterSaisons(hote, depart) {
-  const aVoir = [depart];
-  const vus = new Set(aVoir);
-  let saisons = 0;
-  let episodes = 0;
-  let complet = true;
-
-  while (aVoir.length) {
-    if (vus.size > 25) throw new Error("trop de fiches");
-    const reponse = await fetch(
-      `${hote}/anime/${aVoir.shift()}?include=mediaRelationships.destination`,
-      { headers: { Accept: "application/vnd.api+json" }, signal: AbortSignal.timeout(8000) }
-    );
-    if (!reponse.ok) throw new Error("injoignable");
-    const { data, included = [] } = await reponse.json();
-    const a = data.attributes;
-
-    // films, OVA et saisons pas encore sorties ne comptent pas
-    if (["TV", "ONA"].includes(a.subtype) && ["finished", "current"].includes(a.status)) {
-      saisons++;
-      if (a.episodeCount) episodes += a.episodeCount;
-      else complet = false;
-    }
-
-    for (const lien of included) {
-      if (lien.type !== "mediaRelationships") continue;
-      if (!["sequel", "prequel"].includes(lien.attributes.role)) continue;
-      const cible = lien.relationships?.destination?.data;
-      if (cible?.type === "anime" && !vus.has(cible.id)) {
-        vus.add(cible.id);
-        aVoir.push(cible.id);
-      }
-    }
-  }
-  return { saisons, episodes: complet ? episodes : null };
-}
-
-async function completerSaisons(id, numero) {
-  for (const hote of KITSU) {
-    try {
-      const { saisons, episodes } = await compterSaisons(hote, id);
-      if (numero !== choixActuel) return;
-      if (saisons) remplir("saisons", saisons);
-      if (episodes) remplir("episodes", episodes);
-      return;
-    } catch {
-      // en cas d'échec, on essaie l'autre adresse
-    }
-  }
-}
-
 async function choisirProposition(resultat, bouton) {
   const numero = ++choixActuel;
-  remplir("episodes", resultat.total);
-  // les saisons n'existent que pour les animes
-  if (!["scan", "webtoon"].includes(champs["type"].value)) completerSaisons(resultat.id, numero);
-  etatPropositions.textContent = "Récupération de l'image…";
+  etatPropositions.textContent = "Récupération des informations…";
+  const complement = completerInfos(resultat, numero); // en même temps que l'image
   try {
     const image = await recupererImage(resultat);
     if (numero !== choixActuel) return;
     jaquetteEnCours = image;
     champJaquette.value = "";
     listePropositions.querySelectorAll(".proposition").forEach((b) => b.setAttribute("aria-pressed", String(b === bouton)));
-    etatPropositions.textContent =
-      typeof image === "string" ? "Jaquette choisie (visible avec internet)." : "Jaquette choisie.";
     synchroniserFormulaire();
+    const message = typeof image === "string" ? "Jaquette choisie (visible avec internet)." : "Jaquette choisie.";
+    const suite = await complement;
+    if (numero === choixActuel) etatPropositions.textContent = message + suite;
   } catch {
-    if (numero === choixActuel) etatPropositions.textContent = "Impossible de récupérer cette image.";
+    const suite = await complement;
+    if (numero === choixActuel) etatPropositions.textContent = "Impossible de récupérer cette image." + suite;
   }
 }
+
+// ---------- Épisodes et saisons ----------
+// Kitsu a une fiche par saison : on suit les liens « préquelle » et « suite »
+const FICHES_MAX = 15;
+const saisonsGardees = new Map();
+
+async function lireSuites(id) {
+  for (const hote of KITSU) {
+    try {
+      const reponse = await fetch(`${hote}/anime/${id}/media-relationships?include=destination&page[limit]=20`, {
+        headers: { Accept: "application/vnd.api+json" },
+        signal: AbortSignal.timeout(8000),
+      });
+      if (!reponse.ok) continue;
+      const { data, included = [] } = await reponse.json();
+      return data
+        .filter((lien) => ["prequel", "sequel"].includes(lien.attributes.role))
+        .map((lien) => lien.relationships.destination.data)
+        .map((cible) => included.find((f) => f.type === "anime" && cible?.type === "anime" && f.id === cible.id))
+        .filter(Boolean);
+    } catch {
+      // adresse injoignable : on essaie la suivante
+    }
+  }
+  throw new Error("injoignable");
+}
+
+async function chercherSaisons({ id, categorie, infos }) {
+  // Scans et webtoons : des chapitres, mais pas de saisons
+  if (categorie === "manga") return { episodes: infos.chapterCount ?? null, saisons: null };
+  if (saisonsGardees.has(id)) return saisonsGardees.get(id);
+
+  const fiches = new Map([[id, infos]]);
+  const aVisiter = [id];
+  while (aVisiter.length) {
+    for (const fiche of await lireSuites(aVisiter.shift())) {
+      if (fiches.has(fiche.id)) continue;
+      if (fiches.size >= FICHES_MAX) throw new Error("série trop longue");
+      fiches.set(fiche.id, fiche.attributes);
+      aVisiter.push(fiche.id);
+    }
+  }
+
+  // Films, OAV et saisons pas encore diffusées ne comptent pas
+  const saisons = [...fiches.values()].filter(
+    (f) => ["TV", "ONA"].includes(f.subtype) && ["finished", "current"].includes(f.status)
+  );
+  const resultat = saisons.length
+    ? {
+        saisons: saisons.length,
+        // un seul total inconnu (série en cours) : mieux vaut laisser vide que faux
+        episodes: saisons.every((f) => f.episodeCount) ? saisons.reduce((s, f) => s + f.episodeCount, 0) : null,
+      }
+    : { saisons: null, episodes: infos.episodeCount ?? null }; // un film, par exemple
+  saisonsGardees.set(id, resultat);
+  return resultat;
+}
+
+// On ne remplace jamais une valeur saisie à la main
+function preremplir(nom, valeur) {
+  const champ = champs[nom];
+  if (champ.value !== "" && !champ.dataset.auto) return;
+  // un total plus petit que la progression saisie serait sûrement faux
+  if (nom === "episodes" && valeur !== null && valeur < Number(champs["chapitre_actuel"].value)) valeur = null;
+  champ.value = valeur ?? "";
+  if (valeur === null) delete champ.dataset.auto;
+  else champ.dataset.auto = "oui";
+}
+
+async function completerInfos(resultat, numero) {
+  let infos;
+  try {
+    infos = await chercherSaisons(resultat);
+  } catch {
+    infos = null;
+  }
+  if (numero !== choixActuel) return "";
+  preremplir("episodes", infos?.episodes ?? null);
+  preremplir("saisons", infos?.saisons ?? null);
+  ajusterStatutSelonProgression();
+  synchroniserFormulaire();
+  if (!infos) return " Épisodes et saisons introuvables : saisis-les à la main.";
+  return infos.episodes === null ? " Total inconnu : saisis-le si tu le connais." : " Vérifie épisodes et saisons.";
+}
+
+// Dès que la personne corrige un champ, il n'est plus « automatique »
+["episodes", "saisons"].forEach((nom) =>
+  champs[nom].addEventListener("input", () => delete champs[nom].dataset.auto)
+);
 
 // De préférence une copie de l'image (visible hors ligne). Si le site refuse
 // la copie, on garde son adresse : l'affichage, lui, reste autorisé.
@@ -199,4 +225,6 @@ popup.addEventListener("close", () => {
   rechercheActuelle = "";
   zonePropositions.hidden = true;
   listePropositions.replaceChildren();
+  delete champs["episodes"].dataset.auto;
+  delete champs["saisons"].dataset.auto;
 });

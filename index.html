@@ -18,6 +18,45 @@
     <meta name="theme-color" content="#100e1c" />
   </head>
   <body>
+    <!-- Loader de lancement -->
+    <div id="lanceur" class="lanceur" role="status" aria-label="Chargement d'Anime Vault">
+      <div class="lanceur-sceau logo-sceau" aria-hidden="true">
+        <svg viewBox="0 0 100 100" focusable="false">
+          <path pathLength="1" style="--i:0" d="M70 6Q52 12 30 13" />
+          <path pathLength="1" style="--i:1" d="M29 20L33 28" />
+          <path pathLength="1" style="--i:2" d="M49 18L52 26" />
+          <path pathLength="1" style="--i:3" d="M73 17L66 27" />
+          <path pathLength="1" style="--i:4" d="M12 45V34H88V45" />
+          <path pathLength="1" style="--i:5" d="M27 45L19 58" />
+          <path pathLength="1" style="--i:6" d="M40 42V54Q40 58 45 58H61Q65 58 65 52" />
+          <path pathLength="1" style="--i:7" d="M50 40L55 48" />
+          <path pathLength="1" style="--i:8" d="M72 43L82 55" />
+          <path pathLength="1" style="--i:9" d="M42 59Q34 70 20 77" />
+          <path pathLength="1" style="--i:10" d="M37 68H68Q52 89 15 95" />
+          <path pathLength="1" style="--i:11" d="M39 73Q58 90 87 94" />
+        </svg>
+      </div>
+      <div class="lanceur-nom" aria-hidden="true"><span>ANIME</span><span>VAULT</span></div>
+      <div class="lanceur-barre" aria-hidden="true"></div>
+    </div>
+    <script>
+      (function () {
+        var l = document.getElementById("lanceur");
+        var debut = Date.now();
+        var fini = false;
+        function fermer() {
+          if (fini) return;
+          fini = true;
+          setTimeout(function () {
+            l.classList.add("parti");
+            setTimeout(function () { l.remove(); }, 500);
+          }, Math.max(0, 1900 - (Date.now() - debut)));
+        }
+        window.addEventListener("load", fermer);
+        setTimeout(fermer, 5000); // sécurité si le réseau traîne
+      })();
+    </script>
+
     <header class="entete">
       <div>
         <h1 class="logo" aria-label="Anime Vault">
